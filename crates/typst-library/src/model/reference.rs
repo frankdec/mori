@@ -1,7 +1,8 @@
 use comemo::Track;
-use ecow::eco_format;
+use ecow::{EcoString, eco_format};
 use typst_syntax::{LooselySpanned, Span};
 
+use crate::World;
 use crate::diag::{At, Hint, SourceResult, Trace, Tracepoint, bail};
 use crate::engine::Engine;
 use crate::foundations::{
@@ -14,7 +15,7 @@ use crate::introspection::{
 };
 use crate::math::EquationElem;
 use crate::model::{
-    BibliographyElem, CiteElem, DirectLinkElem, Figurable, FootnoteElem, Numbering,
+    BibliographyElem, CiteElem, Destination, DirectLinkElem, Figurable, FootnoteElem, LinkElem, LinkTarget, Numbering, Url,
 };
 use crate::text::TextElem;
 
@@ -232,96 +233,22 @@ impl Packed<RefElem> {
         styles: StyleChain,
     ) -> SourceResult<Content> {
         let span = self.span();
-        let elem = engine.introspect(QueryLabelIntrospection(self.target, span));
 
-        let form = self.form.get(styles);
-        if form == RefForm::Page {
-            let elem = elem.at(span)?;
-            let elem = elem.clone();
+        let main_file = engine.world.main();
+        let main_file = main_file.vpath();
 
-            let loc = elem.location().unwrap();
-            let numbering = engine
-                .introspect(PageNumberingIntrospection(loc, span))
-                .ok_or_else(|| eco_format!("cannot reference without page numbering"))
-                .hint(eco_format!(
-                    "you can enable page numbering with `#set page(numbering: \"1\")`"
-                ))
-                .at(span)?;
-            let supplement = engine.introspect(PageSupplementIntrospection(loc, span));
+        // TODO: handle error properly
+        let parent = main_file.parent().unwrap();
 
-            return realize_reference(
-                self,
-                engine,
-                styles,
-                Counter::new(CounterKey::Page),
-                numbering,
-                supplement,
-                elem,
-            );
-        }
-        // RefForm::Normal
-
-        if BibliographyElem::has(engine, self.target, span) {
-            if let Ok(elem) = elem {
-                bail!(
-                    span,
-                    "label `{}` occurs both in the document and a bibliography",
-                    self.target.repr();
-                    hint: "change either the {}'s label or the \
-                           bibliography key to resolve the ambiguity",
-                    elem.func().name();
-                );
-            }
-
-            return Ok(to_citation(self, engine, styles)?.pack().spanned(span));
-        }
-
-        let elem = elem.at(span)?;
-
-        if let Some(footnote) = elem.to_packed::<FootnoteElem>() {
-            return Ok(footnote.into_ref(self.target).pack().spanned(span));
-        }
-
-        let elem = elem.clone();
-        let refable = elem
-            .with::<dyn Refable>()
-            .ok_or_else(|| {
-                if elem.can::<dyn Figurable>() {
-                    eco_format!(
-                        "cannot reference {} directly, try putting it into a figure",
-                        elem.func().name()
-                    )
-                } else {
-                    eco_format!("cannot reference {}", elem.func().name())
-                }
-            })
-            .at(span)?;
-
-        let numbering = refable
-            .numbering()
-            .ok_or_else(|| {
-                eco_format!("cannot reference {} without numbering", elem.func().name())
-            })
-            .hint(eco_format!(
-                "you can enable {} numbering with `#set {}(numbering: \"1.\")`",
-                elem.func().name(),
-                if elem.func() == EquationElem::ELEM {
-                    "math.equation"
-                } else {
-                    elem.func().name()
-                }
-            ))
-            .at(span)?;
-
-        realize_reference(
-            self,
-            engine,
-            styles,
-            refable.counter(),
-            numbering.clone(),
-            refable.supplement(),
-            elem,
-        )
+        let dest = self
+            .as_ref()
+            .target
+            .resolve();
+        let dest = dest.as_str();
+        // TODO: handle error properly
+        let dest_path = parent.join(dest).unwrap().with_extension("html");
+        let url = Url::new(dest_path.get_with_slash()).unwrap();
+        Ok(LinkElem::new(LinkTarget::Dest(Destination::Url(url)), Content::new(TextElem::new(EcoString::inline(dest)))).pack().spanned(span))
     }
 }
 
