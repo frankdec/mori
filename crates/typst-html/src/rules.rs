@@ -17,17 +17,11 @@ use typst_library::layout::{BlockElem, HElem, OuterVAlignment, Sizing};
 use typst_library::math::EquationElem;
 use typst_library::math::ir::resolve_equation;
 use typst_library::model::{
-    Attribution, BibliographyElem, CiteElem, CiteGroup, CslIndentElem, CslLightElem,
-    Destination, DirectLinkElem, DividerElem, EarlyLinkResolver, EmphElem, EnumElem,
-    FigureCaption, FigureElem, FootnoteContainer, FootnoteElem, FootnoteEntry,
-    FootnoteMarker, HeadingElem, LinkElem, LinkTarget, ListElem, OutlineElem,
-    OutlineEntry, OutlineNode, ParElem, ParbreakElem, QuoteElem, RefElem, StrongElem,
-    TableCell, TableElem, TermsElem, TitleElem, Works,
+    Attribution, BibliographyElem, CiteElem, CiteGroup, CslIndentElem, CslLightElem, Destination, DirectLinkElem, DividerElem, EarlyLinkResolver, EmphElem, EnumElem, FigureCaption, FigureElem, FootnoteContainer, FootnoteElem, FootnoteEntry, FootnoteMarker, HeadingElem, IdenElem, LinkElem, LinkTarget, ListElem, OutlineElem, OutlineEntry, OutlineNode, ParElem, ParbreakElem, QuoteElem, RefElem, StrongElem, TableCell, TableElem, TermsElem, TitleElem, Works,
 };
 use typst_library::routines::Arenas;
 use typst_library::text::{
-    HighlightElem, LinebreakElem, OverlineElem, RawElem, RawLine, SmallcapsElem,
-    SpaceElem, StrikeElem, SubElem, SuperElem, UnderlineElem,
+    HighlightElem, LinebreakElem, OverlineElem, RawElem, RawLine, SmallcapsElem, SpaceElem, StrikeElem, SubElem, SuperElem, TextElem, UnderlineElem,
 };
 use typst_library::visualize::{Color, ImageElem};
 use typst_syntax::Span;
@@ -78,6 +72,7 @@ pub fn register(rules: &mut NativeRuleMap) {
     rules.register(Html, SMALLCAPS_RULE);
     rules.register(Html, RAW_RULE);
     rules.register(Html, RAW_LINE_RULE);
+    rules.register(Html, IDEN_RULE);
 
     // Visualize.
     rules.register(Html, IMAGE_RULE);
@@ -839,6 +834,17 @@ const EQUATION_RULE: ShowFn<EquationElem> = |elem, engine, styles| {
         .spanned(elem.span());
 
     Ok(if block { BlockElem::packed(math) } else { math })
+};
+
+const IDEN_RULE: ShowFn<IdenElem> = |elem, _, styles| {
+    let body = Content::sequence([
+        elem.body.get_cloned(styles)
+    ]);
+    let iden = HtmlElem::new(tag::div)
+        .with_body(Some(body))
+        .pack()
+        .spanned(elem.span());
+    Ok(iden)
 };
 
 /// Returns the body of a MathML `HtmlElem`, if the content is one.

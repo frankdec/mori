@@ -1,3 +1,5 @@
+use std::str::FromStr;
+
 use comemo::Track;
 use ecow::{EcoString, eco_format};
 use typst_syntax::{LooselySpanned, Span};
@@ -15,7 +17,7 @@ use crate::introspection::{
 };
 use crate::math::EquationElem;
 use crate::model::{
-    BibliographyElem, CiteElem, Destination, DirectLinkElem, Figurable, FootnoteElem, LinkElem, LinkTarget, Numbering, Url,
+    BibliographyElem, CiteElem, Destination, DirectLinkElem, Figurable, FootnoteElem, IdenElem, LinkElem, LinkTarget, Numbering, Url,
 };
 use crate::text::TextElem;
 
@@ -233,22 +235,31 @@ impl Packed<RefElem> {
         styles: StyleChain,
     ) -> SourceResult<Content> {
         let span = self.span();
+        let identifier = self.target.into_inner().resolve();
+        let identifier = identifier.as_str();
+        let iden = IdenElem::new(identifier.into());
 
-        let main_file = engine.world.main();
-        let main_file = main_file.vpath();
-
-        // TODO: handle error properly
-        let parent = main_file.parent().unwrap();
-
-        let dest = self
-            .as_ref()
-            .target
-            .resolve();
-        let dest = dest.as_str();
-        // TODO: handle error properly
-        let dest_path = parent.join(dest).unwrap().with_extension("html");
-        let url = Url::new(dest_path.get_with_slash()).unwrap();
-        Ok(LinkElem::new(LinkTarget::Dest(Destination::Url(url)), Content::new(TextElem::new(EcoString::inline(dest)))).pack().spanned(span))
+        let sup = self.supplement.get_ref(styles);
+        if let Smart::Custom(Some(supplement)) = &sup.v {
+            let content = match supplement {
+                Supplement::Content(content) => content,
+                Supplement::Func(_) => bail!(
+                    span, "functional supplements are not supported";
+                    hint: "use an explicit `content` instead"
+                )
+            };
+            Ok(iden.with_body(content.to_owned()).pack().spanned(span))
+        } else {
+            if let Ok(text) = EcoString::from_str(identifier) {
+                let body = TextElem::new(text).pack();
+                Ok(iden.with_body(body).pack().spanned(span))
+            } else {
+                bail!(
+                    span, "cannot create body for {}", identifier;
+                    hint: "the identifier might be too long"
+                )
+            }
+        }
     }
 }
 
