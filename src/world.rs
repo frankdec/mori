@@ -1,23 +1,42 @@
 use typst::{
-    Library, World,
-    diag::FileResult,
-    foundations::{Bytes, Datetime, Duration},
-    syntax::{FileId, Source},
-    text::{Font, FontBook},
-    utils::LazyHash,
+    Features, Library, LibraryExt, World, diag::FileResult, foundations::{Bytes, Datetime, Duration, NativeRuleMap}, syntax::{FileId, Source}, text::{Font, FontBook}, utils::LazyHash,
 };
 use typst_kit::{
-    datetime::Time,
-    files::{FileStore, SystemFiles},
-    fonts::FontStore,
+    datetime::Time, files::{FileStore, SystemFiles}, fonts::{self, FontStore},
 };
 
-struct SystemWorld {
+pub struct SystemWorld {
     main: FileId,
     files: FileStore<SystemFiles>,
     library: LazyHash<Library>,
     fonts: FontStore,
     now: Time,
+}
+
+impl SystemWorld {
+    pub fn new(
+        main: FileId,
+        files: FileStore<SystemFiles>,
+    ) -> Self {
+        let mut rules = NativeRuleMap::new();
+        typst_html::register(&mut rules);
+
+        let mut fonts = FontStore::new();
+        fonts.extend(fonts::system());
+
+        let mut library = Library::builder()
+            .with_features(Features::all())
+            .build();
+        library.rules = rules;
+
+        Self {
+            main,
+            files,
+            library: LazyHash::new(library),
+            fonts,
+            now: Time::system(),
+        }
+    }
 }
 
 impl World for SystemWorld {
