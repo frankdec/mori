@@ -5,6 +5,8 @@ use typst_kit::{
     datetime::Time, files::{FileStore, SystemFiles}, fonts::{self, FontStore},
 };
 
+use crate::rules;
+
 pub struct SystemWorld {
     main: FileId,
     files: FileStore<SystemFiles>,
@@ -19,7 +21,7 @@ impl SystemWorld {
         files: FileStore<SystemFiles>,
     ) -> Self {
         let mut rules = NativeRuleMap::new();
-        typst_html::register(&mut rules);
+        rules::register(&mut rules);
 
         let mut fonts = FontStore::new();
         fonts.extend(fonts::system());

@@ -12,6 +12,7 @@ use typst_kit::{
 use crate::world::SystemWorld;
 
 mod world;
+mod rules;
 
 fn main() -> Result<(), VirtualizeError> {
     let project_root = PathBuf::from("./trees");
