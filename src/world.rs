@@ -1,55 +1,51 @@
-use std::{fs::read_to_string, path::PathBuf};
-
-use typst::{Library, World, diag::{FileError, FileResult}, foundations::{Bytes, Datetime, Duration}, syntax::{FileId, Source, VirtualRoot}, text::{Font, FontBook}, utils::LazyHash};
+use typst::{
+    Library, World,
+    diag::FileResult,
+    foundations::{Bytes, Datetime, Duration},
+    syntax::{FileId, Source},
+    text::{Font, FontBook},
+    utils::LazyHash,
+};
+use typst_kit::{
+    datetime::Time,
+    files::{FileStore, SystemFiles},
+    fonts::FontStore,
+};
 
 struct SystemWorld {
-    root: PathBuf,
-    main: PathBuf,
+    main: FileId,
+    files: FileStore<SystemFiles>,
     library: LazyHash<Library>,
-    font_book: LazyHash<FontBook>,
-}
-
-impl SystemWorld {
-    fn file_path(&self, id: FileId) -> FileResult<PathBuf> {
-        id.get().vpath().realize(self.root.as_path())
-            .map_err(FileError::Realize)
-    }
-
-    fn read_to_string(&self, id: FileId) -> FileResult<String> {
-        self.file_path(id)
-            .and_then(|file_path| {
-                read_to_string(file_path.as_path())
-                    .map_err(|error| FileError::from_io(error, file_path.as_path()))
-            })
-    }
+    fonts: FontStore,
+    now: Time,
 }
 
 impl World for SystemWorld {
-    fn library(&self) ->  &LazyHash<Library>  {
+    fn library(&self) -> &LazyHash<Library> {
         &self.library
     }
 
-    fn book(&self) ->  &LazyHash<FontBook>  {
-        &self.font_book
+    fn book(&self) -> &LazyHash<FontBook> {
+        self.fonts.book()
     }
 
     fn main(&self) -> FileId {
-        todo!()
+        self.main
     }
 
-    fn source(&self, id: FileId) -> FileResult<Source>  {
-        self.read_to_string(id).map(|text| Source::new(id, text))
+    fn source(&self, id: FileId) -> FileResult<Source> {
+        self.files.source(id)
     }
 
-    fn file(&self, id: FileId) -> FileResult<Bytes>  {
-        self.read_to_string(id).map(Bytes::from_string)
+    fn file(&self, id: FileId) -> FileResult<Bytes> {
+        self.files.file(id)
     }
 
-    fn font(&self, index: usize) -> Option<Font>  {
-        None
+    fn font(&self, index: usize) -> Option<Font> {
+        self.fonts.font(index)
     }
 
-    fn today(&self, offset: Option<Duration>) -> Option<Datetime>  {
-        None
+    fn today(&self, offset: Option<Duration>) -> Option<Datetime> {
+        self.now.today(offset)
     }
-} 
+}
