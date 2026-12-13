@@ -1,11 +1,27 @@
+use std::sync::LazyLock;
+
 use typst::{
-    Features, Library, LibraryExt, World, diag::FileResult, foundations::{Bytes, Datetime, Duration, NativeRuleMap}, syntax::{FileId, Source}, text::{Font, FontBook}, utils::LazyHash,
+    Features, Library, LibraryExt, World,
+    diag::FileResult,
+    foundations::{Bytes, Datetime, Duration, NativeRuleMap},
+    syntax::{FileId, RootedPath, Source, VirtualPath, VirtualRoot},
+    text::{Font, FontBook},
+    utils::LazyHash,
 };
 use typst_kit::{
-    datetime::Time, files::{FileStore, SystemFiles}, fonts::{self, FontStore},
+    datetime::Time,
+    files::{FileStore, SystemFiles},
+    fonts::{self, FontStore},
 };
 
 use crate::rules;
+
+static EMPTY_ID: LazyLock<FileId> = LazyLock::new(|| {
+    FileId::unique(RootedPath::new(
+        VirtualRoot::Project,
+        VirtualPath::new("<empty>").unwrap(),
+    ))
+});
 
 pub struct SystemWorld {
     main: FileId,
@@ -16,23 +32,22 @@ pub struct SystemWorld {
 }
 
 impl SystemWorld {
-    pub fn new(
-        main: FileId,
-        files: FileStore<SystemFiles>,
-    ) -> Self {
+    pub fn set_main(&mut self, main: FileId) {
+        self.main = main;
+    }
+
+    pub fn new(files: FileStore<SystemFiles>) -> Self {
         let mut rules = NativeRuleMap::new();
         rules::register(&mut rules);
 
         let mut fonts = FontStore::new();
         fonts.extend(fonts::system());
 
-        let mut library = Library::builder()
-            .with_features(Features::all())
-            .build();
+        let mut library = Library::builder().with_features(Features::all()).build();
         library.rules = rules;
 
         Self {
-            main,
+            main: *EMPTY_ID,
             files,
             library: LazyHash::new(library),
             fonts,
