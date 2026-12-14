@@ -5,7 +5,7 @@ use typst_html::HtmlOptions;
 
 use crate::world::SystemWorld;
 
-pub fn compile_all(world: &mut SystemWorld, root: impl AsRef<Path>) {
+pub fn compile_all(world: &mut SystemWorld, root: impl AsRef<Path>) -> anyhow::Result<()> {
     let dir = read_dir(root).unwrap();
     for entry in dir {
         let entry = entry.unwrap();
@@ -22,4 +22,5 @@ pub fn compile_all(world: &mut SystemWorld, root: impl AsRef<Path>) {
             continue;
         }
     }
+    Ok(())
 }

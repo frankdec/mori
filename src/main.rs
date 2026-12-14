@@ -3,6 +3,7 @@ use std::{
     sync::LazyLock,
 };
 
+use git2::{Repository, StatusOptions};
 use typst_kit::{
     downloader::SystemDownloader,
     files::{FileStore, FsRoot, SystemFiles},
@@ -24,5 +25,14 @@ fn main() {
         FileStore::new(sys_files)
     };
     let mut world = SystemWorld::new(files);
+
+    let repo = Repository::open(".").unwrap();
+    let mut status_opt = StatusOptions::new();
+    status_opt.pathspec("trees/*").include_unmodified(true);
+    let statuses = repo.statuses(Some(&mut status_opt)).unwrap();
+    for status in statuses.into_iter() {
+       println!("status: {:?} path: {}", status.status(), status.path().unwrap()) 
+    }
+
     compile::compile_all(&mut world, *ROOT);
 }
