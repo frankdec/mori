@@ -1,7 +1,15 @@
-use std::{path::Path, sync::LazyLock};
+use std::{
+    path::Path,
+    sync::Arc,
+};
 
 use typst::{
-    Features, Library, LibraryExt, World, diag::FileResult, foundations::{Bytes, Datetime, Dict, Duration, NativeRuleMap, Value::Str}, syntax::{FileId, RootedPath, Source, VirtualPath, VirtualRoot, VirtualizeError}, text::{Font, FontBook}, utils::LazyHash,
+    Features, Library, LibraryExt, World,
+    diag::FileResult,
+    foundations::{Bytes, Datetime, Dict, Duration, NativeRuleMap, Value::Str},
+    syntax::{FileId, RootedPath, Source, VirtualPath, VirtualRoot, VirtualizeError},
+    text::{Font, FontBook},
+    utils::LazyHash,
 };
 use typst_kit::{
     datetime::Time,
@@ -11,16 +19,9 @@ use typst_kit::{
 
 use crate::rules;
 
-static EMPTY_ID: LazyLock<FileId> = LazyLock::new(|| {
-    FileId::unique(RootedPath::new(
-        VirtualRoot::Project,
-        VirtualPath::new("<empty>").unwrap(),
-    ))
-});
-
 pub struct SystemWorld {
     main: FileId,
-    files: FileStore<SystemFiles>,
+    files: Arc<FileStore<SystemFiles>>,
     library: LazyHash<Library>,
     fonts: FontStore,
     now: Time,
@@ -29,7 +30,7 @@ pub struct SystemWorld {
 pub type WorldCreationResult = Result<SystemWorld, VirtualizeError>;
 
 impl SystemWorld {
-    pub fn new(main: impl AsRef<Path>, files: FileStore<SystemFiles>) -> WorldCreationResult {
+    pub fn new(main: impl AsRef<Path>, files: &Arc<FileStore<SystemFiles>>) -> WorldCreationResult {
         let mut rules = NativeRuleMap::new();
         rules::register(&mut rules);
 
@@ -51,7 +52,7 @@ impl SystemWorld {
 
         Ok(Self {
             main: main_id,
-            files,
+            files: Arc::clone(files),
             library: LazyHash::new(library),
             fonts,
             now: Time::system(),
