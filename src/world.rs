@@ -1,12 +1,7 @@
-use std::sync::LazyLock;
+use std::{path::Path, sync::LazyLock};
 
 use typst::{
-    Features, Library, LibraryExt, World,
-    diag::FileResult,
-    foundations::{Bytes, Datetime, Duration, NativeRuleMap},
-    syntax::{FileId, RootedPath, Source, VirtualPath, VirtualRoot},
-    text::{Font, FontBook},
-    utils::LazyHash,
+    Features, Library, LibraryExt, World, diag::FileResult, foundations::{Bytes, Datetime, Dict, Duration, NativeRuleMap, Value::Str}, syntax::{FileId, RootedPath, Source, VirtualPath, VirtualRoot, VirtualizeError}, text::{Font, FontBook}, utils::LazyHash,
 };
 use typst_kit::{
     datetime::Time,
@@ -31,28 +26,36 @@ pub struct SystemWorld {
     now: Time,
 }
 
-impl SystemWorld {
-    pub fn set_main(&mut self, main: FileId) {
-        self.main = main;
-    }
+pub type WorldCreationResult = Result<SystemWorld, VirtualizeError>;
 
-    pub fn new(files: FileStore<SystemFiles>) -> Self {
+impl SystemWorld {
+    pub fn new(main: impl AsRef<Path>, files: FileStore<SystemFiles>) -> WorldCreationResult {
         let mut rules = NativeRuleMap::new();
         rules::register(&mut rules);
 
         let mut fonts = FontStore::new();
         fonts.extend(fonts::system());
 
-        let mut library = Library::builder().with_features(Features::all()).build();
+        let main_stem = main.as_ref().file_stem().unwrap().to_string_lossy();
+        let main_vpath = VirtualPath::virtualize(Path::new("./trees/"), main.as_ref())?;
+        let main_id = RootedPath::new(VirtualRoot::Project, main_vpath).intern();
+
+        let mut inputs = Dict::new();
+        inputs.insert("stem".into(), Str(main_stem.into()));
+
+        let mut library = Library::builder()
+            .with_inputs(inputs)
+            .with_features(Features::all())
+            .build();
         library.rules = rules;
 
-        Self {
-            main: *EMPTY_ID,
+        Ok(Self {
+            main: main_id,
             files,
             library: LazyHash::new(library),
             fonts,
             now: Time::system(),
-        }
+        })
     }
 }
 
