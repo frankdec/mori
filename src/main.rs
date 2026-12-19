@@ -1,4 +1,4 @@
-use crate::compile::compile_once;
+use crate::compile::compile_all;
 
 mod compile;
 mod facts;
@@ -6,7 +6,7 @@ mod rules;
 mod world;
 
 fn main() {
-    compile_once("./trees/main.typ");
+    compile_all("./trees");
 
     // let ir = Document::from(html);
     // let ref_elems = ir.select("data.mori-refelem");
